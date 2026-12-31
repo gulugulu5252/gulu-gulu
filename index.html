@@ -948,4 +948,105 @@ $('goup').onclick = () => screen_('Create account', true);
 $('back0').onclick = () => show('welcome');
 db.auth.onAuthStateChange(e => { if (e === 'PASSWORD_RECOVERY') { recovering = true; show('reset'); } });
 load();
-</script></body></html>
+</script><script id="gg-update">
+(() => {
+document.head.append(mk('style', `
+#cbtns{flex-wrap:wrap}#cbtns button{flex:1 1 30%}
+#call.mini{visibility:hidden;pointer-events:none}
+#callbar{position:fixed;top:calc(12px + env(safe-area-inset-top));left:76px;right:12px;width:auto;z-index:22}`));
+
+// ---------- games ----------
+document.querySelector('[data-g="rps"]')?.remove();
+delete fresh.rps; delete moreGames.rps;
+const q = text => text.split(';').map(x => x.split('|'));
+const SYNC = {
+  tt: ['⚡ This or that', q('Tea|Coffee;Beach|Mountains;Morning|Night;Call|Text;Sweet|Spicy;Movie|Music;Rain|Sunshine;Dog|Cat;Home date|Going out;Cake|Ice cream;Hugs|Kisses;City|Village;Plan it|Surprise me;Save|Spend;Rice|Noodles;Flowers|Chocolate;Train|Road trip;Books|Games;Early|Late;Talk now|Cool off first')],
+  sm: ['🧠 Same mind', q('Red|Blue|Pink|Black;Japan|Switzerland|Maldives|Paris;Kottu|Biryani|Pizza|Burger;1|3|5|7;Comedy|Romance|Horror|Action;Lion|Panda|Dolphin|Rabbit;Rose|Lotus|Jasmine|Sunflower;Beach|Cinema|Park|Home;Time|Words|Gifts|Help;Spring|Summer|Autumn|Winter')],
+  yn: ['✅ Yes or no', q('Should we have a pet one day?;Do you believe in love at first sight?;Would you move abroad with me?;Is it okay to check each other’s phones?;Should we say sorry before sleeping?;Do you want a big wedding?;Would you cook for me every week?;Should we save money together?;Are surprises better than plans?;Do you miss me right now?').map(x => ['Yes', 'No', x[0]])]
+};
+const SIZE = 10;
+function syncDraw(g) {
+  const box = $('g-' + g); box.replaceChildren();
+  if (!gp) return box.append(mk('p', 'Invite your partner to play together.'));
+  if (!here) return box.append(mk('h3', '⏳ Waiting for ' + gp.name + ' to connect'), mk('button', '🔔 Invite to play', () => invite(g)));
+  // each player saves only their own row, so tapping at the same time is safe
+  const mine = G[g + '_' + me], theirs = G[g + '_' + gp.id];
+  const r = Math.max(mine?.r || 0, theirs?.r || 0);
+  const a = mine?.r === r ? mine.a : [], z = theirs?.r === r ? theirs.a : [];
+  const all = SYNC[g][1];
+  const item = i => all[(r * SIZE + i) % all.length];
+  const opts = i => g === 'yn' ? item(i).slice(0, 2) : item(i);
+  const i = Math.min(a.length, z.length);
+  const same = a.slice(0, i).filter((v, n) => v === z[n]).length;
+  box.append(mk('button', '🔔 Send invite to chat', () => invite(g)));
+  if (i) box.append(mk('p', `Last one: you chose ${opts(i - 1)[a[i - 1]]}, ${gp.name} chose ${opts(i - 1)[z[i - 1]]}. ${a[i - 1] === z[i - 1] ? 'Same mind! 🥰' : 'Different 😄'}`));
+  if (i >= SIZE) return box.append(mk('h2', `${same * 10}% same mind`), mk('p', `${same} of ${SIZE} matched`),
+    mk('button', 'New round', () => move(g + '_' + me, { r: r + 1, a: [] })));
+  box.append(mk('h3', g === 'yn' ? item(i)[2] : g === 'sm' ? 'Pick what you think your partner will pick' : 'This or that?'), mk('p', `Question ${i + 1} of ${SIZE}. Matches: ${same}`));
+  opts(i).forEach((text, n) => {
+    const b = mk('button', (a[i] === n ? '✔ ' : '') + text, () => move(g + '_' + me, { r, a: [...a, n] }));
+    b.disabled = a.length > i; box.append(b);
+  });
+  box.append(mk('p', a.length > i ? `Waiting for ${gp.name}…` : z.length > i ? `${gp.name} has chosen. Your turn!` : 'Choose now, both at once.'));
+}
+for (const g in SYNC) {
+  const b = mk('button', SYNC[g][0], () => game(g)); b.dataset.g = g; $('gmenu').prepend(b);
+  const d = mk('div', ''); d.className = 'g'; d.id = 'g-' + g; d.hidden = true; $('gback').before(d);
+}
+const oldDraw = draw;
+draw = () => SYNC[gameOpen] ? syncDraw(gameOpen) : oldDraw();
+
+// ---------- calls: back button and speaker ----------
+const back = mk('button', '← Back'), spk = mk('button', '🔊 Speaker');
+$('cbtns').prepend(back); $('cbtns').append(spk);
+const bar = mk('button', '📞 Call in progress. Tap to return'); bar.id = 'callbar'; bar.hidden = true; document.body.append(bar);
+const mini = on => { if (!cur) return; $('call').classList.toggle('mini', on); bar.hidden = !on; };
+const hold = () => { if (!history.state?.call) history.pushState({ call: 1 }, ''); };
+back.onclick = () => history.state?.call ? history.back() : mini(true);
+bar.onclick = () => { hold(); mini(false); };
+addEventListener('popstate', () => mini(true)); // the phone's own back button
+const oldUI = callUI;
+callUI = incoming => { oldUI(incoming); mini(false); hold(); spk.textContent = '🔊 Speaker'; };
+const oldClean = cleanup;
+cleanup = note => { $('call').classList.remove('mini'); bar.hidden = true; if (history.state?.call) history.back(); oldClean(note); };
+let loud = false;
+spk.onclick = async () => {
+  try {
+    const out = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
+    const s = out.find(d => /speaker/i.test(d.label));
+    if (!s || !$('rv').setSinkId) return callText('This browser cannot switch the speaker. Use your phone’s audio controls.');
+    await $('rv').setSinkId(loud ? '' : s.deviceId); loud = !loud;
+    spk.textContent = loud ? '🔈 Speaker on' : '🔊 Speaker';
+  } catch { callText('The speaker could not be changed.'); }
+};
+
+// ---------- notifications ----------
+const status = mk('p', ''); status.setAttribute('role', 'status'); $('push').after(status);
+const tell = t => status.textContent = t;
+$('push').onclick = async () => {
+  try {
+    if (!('serviceWorker' in navigator && 'PushManager' in window)) return tell('On iPhone: Share, Add to Home Screen, then open GuluGulu from that icon.');
+    if (await Notification.requestPermission() !== 'granted') return tell('Notifications are blocked. Allow them in your phone or browser settings.');
+    await navigator.serviceWorker.register('sw.js');
+    const reg = await navigator.serviceWorker.ready;
+    const opts = { userVisibleOnly: true, applicationServerKey: VAPID };
+    let s;
+    try { s = await reg.pushManager.subscribe(opts); }
+    catch { await (await reg.pushManager.getSubscription())?.unsubscribe(); s = await reg.pushManager.subscribe(opts); }
+    const { error } = await db.from('push_subs').upsert({ endpoint: s.endpoint, sub: s.toJSON(), user_id: me }, { onConflict: 'endpoint' });
+    if (error) return tell('Could not save: ' + error.message);
+    tell('Notifications are on.');
+    reg.showNotification('GuluGulu 💗', { body: 'Notifications work on this phone.', tag: 'gulugulu' });
+  } catch (e) { tell('Notifications failed: ' + e.message); }
+};
+// alert while the app is open in the background
+const notify = async body => {
+  if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+  (await navigator.serviceWorker.getRegistration())?.showNotification('GuluGulu 💗', { body, tag: 'gulugulu', renotify: true });
+};
+const oldToast = toast; toast = (text, page) => { oldToast(text, page); notify(text); };
+const oldRing = ring; ring = () => { oldRing(); notify('📞 Incoming call'); };
+const oldAsk = askToJoin; askToJoin = g => { oldAsk(g); notify($('itext').textContent); };
+})();
+</script>
+</body></html>
