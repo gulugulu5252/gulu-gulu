@@ -139,7 +139,7 @@ h2,h3{color:#FFF3E8;text-shadow:0 0 14px #DCCCF599}option{background:#24133f}
 // Paste your Project URL and anon public key. Never put the service_role key here.
 const URL_ = 'https://dudgydcukkphpjsejqlp.supabase.co', KEY = 'sb_publishable_YXeQNH8U8tLv0YawPhwqsw_GE2Z3A6t';
 const db = supabase.createClient(URL_, KEY);
-const VAPID = 'BCWwfrHPj1hYOe89bvn91WLi-mLewYcpAeFl_X42RQJPPKbAUHLwgrJ4DWj7bViY0a9g0FpnmMfHIeyvNatClt0';
+const VAPID = 'BFTO2Wn4nPSU9Yl-_ztqRAY9wJqVkcNhhlD5j_ASjRWw8bIlhrtiwNKBA0oivYazMQl5K26mFZZChtCaxU7wKM0';
 const $ = id => document.getElementById(id);
 const say = t => $('note').textContent = t || '';
 const ok = r => { if (r.error) { say(r.error.message); throw r.error; } return r.data; };
@@ -948,7 +948,8 @@ $('goup').onclick = () => screen_('Create account', true);
 $('back0').onclick = () => show('welcome');
 db.auth.onAuthStateChange(e => { if (e === 'PASSWORD_RECOVERY') { recovering = true; show('reset'); } });
 load();
-</script><script id="gg-update">
+</script></body></html>
+<script id="gg-update">
 (() => {
 document.head.append(mk('style', `
 #cbtns{flex-wrap:wrap}#cbtns button{flex:1 1 30%}
@@ -1049,4 +1050,3 @@ const oldRing = ring; ring = () => { oldRing(); notify('📞 Incoming call'); };
 const oldAsk = askToJoin; askToJoin = g => { oldAsk(g); notify($('itext').textContent); };
 })();
 </script>
-</body></html>
